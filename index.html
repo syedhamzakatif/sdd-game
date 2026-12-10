@@ -1,0 +1,105 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Chess — Play vs AI</title>
+  <meta name="description" content="Play chess against an AI in your browser. Full rules including castling, en passant, and promotion.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="page">
+    <header class="header">
+      <p class="eyebrow">sdd game</p>
+      <h1>Chess <span class="accent">vs AI</span></h1>
+      <p class="sub">Full-rules chess. Pick a side, choose your challenge, and make your move.</p>
+    </header>
+
+    <main class="layout">
+      <section class="board-panel">
+        <div class="status-bar" id="status-bar" aria-live="polite">
+          <span class="status-dot" id="status-dot"></span>
+          <span id="status-text">White to move</span>
+        </div>
+
+        <div class="board-wrap">
+          <div class="board" id="board" aria-label="Chess board" role="grid"></div>
+        </div>
+
+        <p class="hint" id="hint">Click a piece to see legal moves.</p>
+      </section>
+
+      <aside class="side-panel">
+        <div class="panel-card">
+          <h2 class="panel-title">Game</h2>
+          <div class="field">
+            <label class="label" for="side-select">Play as</label>
+            <select id="side-select" class="select">
+              <option value="w" selected>White</option>
+              <option value="b">Black</option>
+            </select>
+          </div>
+          <div class="field">
+            <label class="label" for="difficulty-select">Difficulty</label>
+            <select id="difficulty-select" class="select">
+              <option value="easy">Easy</option>
+              <option value="medium" selected>Medium</option>
+              <option value="hard">Hard</option>
+            </select>
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-primary" id="new-game-btn" type="button">New Game</button>
+            <button class="btn btn-secondary" id="undo-btn" type="button">Undo</button>
+          </div>
+        </div>
+
+        <div class="panel-card">
+          <h2 class="panel-title">Captured</h2>
+          <div class="captured-block">
+            <p class="captured-label">By White</p>
+            <div class="captured-pieces" id="captured-by-white" aria-label="Pieces captured by white"></div>
+          </div>
+          <div class="captured-block">
+            <p class="captured-label">By Black</p>
+            <div class="captured-pieces" id="captured-by-black" aria-label="Pieces captured by black"></div>
+          </div>
+        </div>
+
+        <div class="panel-card panel-card-history">
+          <div class="history-head">
+            <h2 class="panel-title">Moves</h2>
+            <span class="move-count" id="move-count">0 moves</span>
+          </div>
+          <div class="history" id="history" aria-label="Move history">
+            <p class="history-empty" id="history-empty">No moves yet.</p>
+            <ol class="history-list" id="history-list"></ol>
+          </div>
+        </div>
+      </aside>
+    </main>
+
+    <footer class="footer">
+      <p>Built with spec-driven development. Full rules: castling, en passant, promotion, checkmate &amp; stalemate.</p>
+    </footer>
+  </div>
+
+  <div class="modal-overlay hidden" id="promotion-modal" role="dialog" aria-modal="true" aria-labelledby="promotion-title">
+    <div class="modal">
+      <p class="eyebrow">Pawn promotion</p>
+      <h2 class="modal-title" id="promotion-title">Choose a piece</h2>
+      <p class="modal-sub">Your pawn reached the last rank. Promote it to:</p>
+      <div class="promo-choices" id="promo-choices">
+        <button class="promo-btn" data-piece="Q" type="button"><span class="promo-icon" id="promo-q"></span><span class="promo-name">Queen</span></button>
+        <button class="promo-btn" data-piece="R" type="button"><span class="promo-icon" id="promo-r"></span><span class="promo-name">Rook</span></button>
+        <button class="promo-btn" data-piece="B" type="button"><span class="promo-icon" id="promo-b"></span><span class="promo-name">Bishop</span></button>
+        <button class="promo-btn" data-piece="N" type="button"><span class="promo-icon" id="promo-n"></span><span class="promo-name">Knight</span></button>
+      </div>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>

@@ -40,7 +40,7 @@ One person/agent may hold multiple roles, but the gates still apply.
 ## 4. Rules
 - No feature code before spec is accepted for the scope being built.
 - No silent behavior changes: update `specs.md` first.
-- Keep v1 scope tight: Human vs AI, full legal chess rules, deferred items listed in spec.
+- Keep v1 scope tight: Human vs AI + local shared-screen 2-player, full legal chess rules, game-over ending screen, synthesized move sound, vintage dark wood, fullscreen board, requested minor visuals; no online multiplayer; deferred items listed in spec.
 - Prefer simple, readable vanilla JS over abstractions.
 - Do not add dependencies/build tooling unless spec/plan is updated to justify it.
 

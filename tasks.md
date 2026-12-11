@@ -85,6 +85,56 @@ Spec: `specs.md` | Plan: `plan.md`
     - [ ] New game resets fully
     - [ ] No console errors in normal play
 
+## Phase 6 — 2 Player + Presentation + Ending Screen
+
+### 6.1 Spec-first updates
+- [ ] **P0.1 Specify** 2 Player, no undo in 2 Player, per-turn flip, synthesized move sound, vintage dark wood, fullscreen board, minor visuals, Game Over ending screen, Play Again + Change Settings; update `specs.md`, `plan.md`, `agents.md`; no contradictions. Verify deferred items unchanged.
+
+### 6.2 Two-player mode
+- [ ] **P1.1 Mode selector** add `mode-select`: Human vs AI (`ai`) / 2 Player (`two-player`); changing mode starts new game. Verify markup label, initial Human vs AI, no console errors.
+- [ ] **P1.2 State/config** add `config.mode='ai'|'two-player'`; preserve `playerColor`, `difficulty`, `gameOver`, `endingScreenDismissed`; reset fully on `newGame`. Verify standard position + White first.
+- [ ] **P1.3 Input** in 2 Player remove `playerColor` restriction; either color may move own pieces on `state.turn`; still enforce `gameOver`, `aiThinking`, `pendingPromotion`, `legalMoves`, correct side, no illegal moves. Verify White then Black then White; wrong-color/illegal clicks no-op.
+- [ ] **P1.4 AI disabled** `maybeTriggerAi()` returns in 2 Player; no AI move/timer/`aiThinking`; Human vs AI unchanged. Verify no AI response in 2 Player; AI responds in Human vs AI after player move; AI opens when player Black.
+- [ ] **P1.5 AI-only settings** hide/disable **Play as** + **Difficulty** in 2 Player; keep **Game mode** + **New Game**; **Play as** + **Difficulty** start new game in Human vs AI. Verify reachable controls; no accidental 2P reads.
+- [ ] **P1.6 No undo in 2 Player** hide `undo-btn`; `undo()` returns immediately; no ending-screen undo; no hidden key path; no `undoMove` calls. Verify no undo for either player incl game over; Human vs AI undo regression passes incl captures/castling/en-passant/promotion/AI-opening.
+- [ ] **P1.7 Flip each turn** `flipped = state.turn==='b'` in 2 Player; after every committed ply board rotates 180°; side to move at bottom. Verify coordinates, selected, legal/capture, last-move, check, checkmate, promotion, click mapping, black/white orientation; Human vs AI orientation unchanged.
+- [ ] **P1.8 Status** no AI wording in 2 Player; checkmate `Checkmate — White wins` / `Checkmate — Black wins`; stalemate `Stalemate — Draw`; check + turn correct; no `playerColor` checkmate test in 2 Player. Verify both winners + draw + check + game over lock.
+- [ ] **P1.9 Full-rules 2 Player** castling kingside+queenside both colors; castle blocked; en passant available + expires; promotion Q/R/B/N incl capture for both; captures restore not relevant; checkmate; stalemate; history; captured pieces; notation. Verify no rules changes accidentally introduced.
+
+### 6.3 Synthesized move sound
+- [ ] **S1 Sound** `playMoveSound()` short synthesized knock ~60–90ms filtered noise + exponential decay; modest volume; no external audio; no dependency; graceful no-op if Web Audio unavailable.
+- [ ] **S2 Trigger** `finalizeAfterMove()` calls `playMoveSound()` exactly once per committed ply. Verify legal normal/capture/castle/en-passant/promotion/check/checkmate/stalemate-triggering moves; Human vs AI player + AI; both human sides 2 Player.
+- [ ] **S3 No minimax sound** no calls in `applyMove`, move generation, legal filtering, `minimax`, `pickAiMove`, render, `undoMove`. Verify Hard doesn't flood sounds; no sound on illegal/selection/invalid/undo/page load; no separate game-over; triggering move still sounds.
+- [ ] **S4 Audio startup** lazy reusable `AudioContext`; `resume()` on move + first user gesture; `.catch(()=>{})`; no thrown console noise; source/filter/gain per move; `stop`; disconnect `onended`. Verify first move after click; AI after user trigger; browser autoplay limitations don't create console errors.
+- [ ] **S5 Play Again** doesn't replay old sounds; only future committed plies trigger.
+
+### 6.4 Vintage dark wood + fullscreen + visuals
+- [ ] **V1 Background** procedural vintage dark wood replacing current body gradient; no external image; no new dependency; harmonized panels `--panel`, `--panel-2`, `--bg`, `--bg-warm`, `--line`, borders/shadows; preserve `--ink`, `--muted`, `--accent`, board square colors. Verify contrast + final screenshot if browser available.
+- [ ] **V2 Fullscreen body** `board-fullscreen` applied on game start; no Fullscreen API.
+- [ ] **V3 Fullscreen layout** `.page` no max-width/padding; `.header`, `.footer` hidden; `.layout` full viewport; `.board-panel` fixed inset 0, full width/height, centered, border-radius 0; `.board-wrap` square `width:min(...)`, `max-width` overridden; `.board` `aspect-ratio:1/1`, not stretched/cropped incorrectly; `.status-bar`, `.hint`, coordinates unaffected.
+- [ ] **V4 Side panel** fixed scrollable overlay; New Game / Undo (Human vs AI) / mode / side / difficulty reachable; captured + history scroll; nothing blocks moves if testing; z-index ordering panel vs ending modal.
+- [ ] **V5 Minor polish** inset board border/shadow, panel border contrast, accent preservation, focus outlines, touch targets; no piece replacement; no unrelated redesign.
+- [ ] **V6 Responsive** desktop + mobile portrait + mobile landscape + 320px; no horizontal overflow; no clipped pieces/coordinates; board square sized to fit; promotion + ending modals constrained + scrollable; touch works. Verify if browser available.
+
+### 6.5 Game Over ending screen
+- [ ] **E1 Markup** `game-over-modal`, `game-over-title`, `game-over-result`, `play-again-btn`, `change-settings-btn`; reuse modal/button classes; `hidden`; `role="dialog"`, `aria-modal="true"`, `aria-labelledby`, `aria-describedby`; initial hidden. Verify no console errors.
+- [ ] **E2 Trigger** show on checkmate + stalemate in both modes; hidden while ongoing; no repeated reopening on render; preserve final board dimmed; disable moves; no promotion conflict; no separate game-over type.
+- [ ] **E3 Checkmate result** title `Game Over`; `Checkmate — White wins` / `Checkmate — Black wins`; match `state.gameOver.winner`; no personalized win requirement in 2 Player.
+- [ ] **E4 Stalemate result** title `Game Over`; `Stalemate — Draw`; `winner=null`; no checkmate winner.
+- [ ] **E5 Play Again** `newGame()` current mode/side/difficulty; no history/captured/last-move; standard start; White first; AI opens only Human vs AI + player Black; no sound replay; fullscreen remains; no undo in 2 Player.
+- [ ] **E6 Change Settings** `state.endingScreenDismissed=true`; render; `modeSelect.focus()`; close ending screen only; no `undoMove`; no board reset; no unlock; board remains locked. Verify no accidental `endingScreenDismissed` reopening.
+- [ ] **E7 Settings changes** `mode-select`, `side-select`, `difficulty-select`, New Game, Play Again start/reset correctly; Game mode + Play as + Difficulty + New Game reachable; changing available setting starts new game with updated value. Verify 2P disabled AI-only fields don't block Game mode.
+- [ ] **E8 Focus / keyboard / touch** initial focus **Play Again**; Tab reaches **Play Again** + **Change Settings**; Enter/Space; `aria`; no click-outside dismissal; no Escape requirement; focus after Change Settings = **Game mode**; mobile usable.
+- [ ] **E9 Undo lifecycle** Human vs AI Undo closes/removes ending screen + restores game; `endingScreenDismissed` reset; **no undo in 2 Player**; Change Settings doesn't undo.
+- [ ] **E10 Sound** triggering move sound once; ending-screen render no extra; Play Again no replay.
+
+### 6.6 Final verification
+- [ ] **VERIFY.1 Syntax** `node --check script.js` if Node available; `git diff --check`.
+- [ ] **VERIFY.2 Preserve baseline** `git diff`; `git status`; confirm pre-existing uncommitted `script.js` changes (`undo()` rework + `difficultySelect` `newGame()`) remain; only intended files changed; no commits.
+- [ ] **VERIFY.3 Regression + scope** run Phase 0–5 + Phase 6; no console errors; no external deps; no online multiplayer/accounts/persistence/timers; no AI in 2 Player; no undo in 2 Player; no extra sound; no extra ending type; deferred items unchanged.
+- [ ] **VERIFY.4 Handoff** status; spec delta; verification evidence; not checked items; risks/open questions.
+
 ## Notes / Deferred
 - 3-fold repetition, 50-move rule, insufficient-material draw: deferred (v2).
 - No clocks/online persistence.
+- No undo in 2 Player; local shared-screen 2 Player only; no online multiplayer; no player names.

@@ -79,12 +79,14 @@
   let state = null;
   let pendingPromotion = null; // { move, resolveColor }
   let aiTimer = null;
+  let audioCtx = null;
 
   // ---------- DOM ----------
   const boardEl = document.getElementById("board");
   const statusText = document.getElementById("status-text");
   const statusDot = document.getElementById("status-dot");
   const hintEl = document.getElementById("hint");
+  const modeSelect = document.getElementById("mode-select");
   const sideSelect = document.getElementById("side-select");
   const difficultySelect = document.getElementById("difficulty-select");
   const newGameBtn = document.getElementById("new-game-btn");
@@ -96,6 +98,10 @@
   const moveCountEl = document.getElementById("move-count");
   const promotionModal = document.getElementById("promotion-modal");
   const promoChoices = document.getElementById("promo-choices");
+  const gameOverModal = document.getElementById("game-over-modal");
+  const gameOverResult = document.getElementById("game-over-result");
+  const playAgainBtn = document.getElementById("play-again-btn");
+  const changeSettingsBtn = document.getElementById("change-settings-btn");
 
   // ---------- Helpers ----------
   function cloneBoard(board) {
@@ -106,6 +112,63 @@
   function other(color) { return color === "w" ? "b" : "w"; }
   function pieceAt(board, f, r) { return inBounds(f, r) ? board[r][f] : null; }
   function makePiece(type, color) { return { type, color }; }
+
+  function getAudioCtx() {
+    try {
+      if (audioCtx) return audioCtx;
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      audioCtx = new AC();
+      return audioCtx;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function resumeAudio(ctx) {
+    try {
+      const resumed = ctx.resume();
+      if (resumed && typeof resumed.catch === "function") resumed.catch(() => {});
+    } catch (_) {}
+  }
+
+  function unlockAudio() {
+    const ctx = getAudioCtx();
+    if (ctx && ctx.state === "suspended") resumeAudio(ctx);
+  }
+
+  function playMoveSound() {
+    const ctx = getAudioCtx();
+    if (!ctx) return;
+    if (ctx.state === "suspended") resumeAudio(ctx);
+    try {
+      const t = ctx.currentTime;
+      const duration = 0.08;
+      const frames = Math.max(1, Math.floor(ctx.sampleRate * duration));
+      const buffer = ctx.createBuffer(1, frames, ctx.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let i = 0; i < frames; i++) {
+        data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / frames, 3);
+      }
+      const source = ctx.createBufferSource();
+      const filter = ctx.createBiquadFilter();
+      const gain = ctx.createGain();
+      source.buffer = buffer;
+      filter.type = "bandpass";
+      filter.frequency.value = 1200;
+      filter.Q.value = 1.2;
+      gain.gain.setValueAtTime(0.32, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + duration);
+      source.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+      source.onended = () => {
+        try { source.disconnect(); filter.disconnect(); gain.disconnect(); } catch (_) {}
+      };
+      source.start(t);
+      source.stop(t + duration);
+    } catch (_) {}
+  }
 
   function initialBoard() {
     const b = Array.from({ length: 8 }, () => Array(8).fill(null));
@@ -131,7 +194,12 @@
       selected: null,
       legalMoves: [],
       gameOver: null,
-      config: { playerColor: sideSelect.value, difficulty: difficultySelect.value },
+      endingScreenDismissed: false,
+      config: {
+        mode: modeSelect && modeSelect.value === "two-player" ? "two-player" : "ai",
+        playerColor: sideSelect.value,
+        difficulty: difficultySelect.value
+      },
       aiThinking: false,
       lastMove: null
     };
@@ -582,6 +650,7 @@
 
   function maybeTriggerAi() {
     if (!state || state.gameOver || state.aiThinking) return;
+    if (state.config.mode !== "ai") return;
     if (state.turn === state.config.playerColor) return;
     state.aiThinking = true;
     render();
@@ -613,13 +682,15 @@
   }
   // ---------- Game Flow ----------
   function finalizeAfterMove() {
+    playMoveSound();
     const end = evaluateGameEnd(state);
     state.gameOver = end;
+    state.endingScreenDismissed = false;
   }
 
   function handleSquareClick(f, r) {
     if (!state || state.gameOver || state.aiThinking || pendingPromotion) return;
-    if (state.turn !== state.config.playerColor) return;
+    if (state.config.mode === "ai" && state.turn !== state.config.playerColor) return;
 
     const clicked = state.board[r][f];
     const selected = state.selected;
@@ -695,40 +766,43 @@
   function newGame() {
     clearTimeout(aiTimer);
     hidePromotion();
+    document.body.classList.add("board-fullscreen");
     state = newState();
     render();
-    // if player is black, AI (white) opens
     maybeTriggerAi();
   }
 
   function undo() {
     if (!state || state.aiThinking || pendingPromotion) return;
+    if (state.config.mode === "two-player") return;
     if (state.history.length === 0) return;
     clearTimeout(aiTimer);
-    // Undo a full turn: if last move was by AI (i.e. it's now player's turn) undo 2; if player is black and only 1 move exists (AI opening) don't undo.
-    // Also if game over after AI move, undo AI+player.
     const player = state.config.playerColor;
     const last = state.history[state.history.length - 1];
     if (!last) return;
 
+    // only AI opening move exists (player is Black) -> nothing to undo
     if (state.history.length === 1 && last.piece.color !== player) {
-      // only AI opening move, no player move yet
       return;
     }
 
-    // undo last move
+    // Undo last move. If it was the AI's move, also undo the preceding player move.
+    // If it was the player's move (e.g. player delivered mate), undo it then also undo
+    // the preceding AI move so the player gets their turn back.
     undoMove(state);
-    // if the move we just undid was by AI, also undo the player's previous move
-    if (state.history.length > 0 && state.turn !== player) {
-      undoMove(state);
+    if (state.history.length > 0) {
+      const lastNow = state.history[state.history.length - 1];
+      // If it's now the AI's turn, undo one more to return to player's turn
+      if (state.turn !== player) {
+        // but don't undo the sole AI opening move
+        if (!(state.history.length === 1 && lastNow.piece.color !== player)) {
+          undoMove(state);
+        }
+      }
     }
-    // if after undo it's not player's turn but there is history (edge), undo one more
-    // (handles case where game ended on player's move - rare in vs AI but safe)
-    if (state.history.length > 0 && state.turn !== player && state.history[state.history.length-1].piece.color === player) {
-      // it's AI's turn but we want player to move; undo AI move too
-      undoMove(state);
-    }
+
     state.gameOver = null;
+    state.endingScreenDismissed = false;
     state.selected = null;
     state.legalMoves = [];
     render();
@@ -739,13 +813,45 @@
     renderStatus();
     renderCaptured();
     renderHistory();
-    undoBtn.disabled = !state || state.history.length === 0 || state.aiThinking || (state.history.length === 1 && state.history[0].piece.color !== state.config.playerColor);
+    renderGameOver();
+    const twoPlayer = !!state && state.config.mode === "two-player";
+    undoBtn.hidden = twoPlayer;
+    undoBtn.disabled = twoPlayer || !state || state.history.length === 0 || state.aiThinking || (state.history.length === 1 && state.history[0].piece.color !== state.config.playerColor);
+    sideSelect.disabled = twoPlayer;
+    difficultySelect.disabled = twoPlayer;
+    document.querySelectorAll("[data-ai-only]").forEach(field => { field.hidden = twoPlayer; });
+  }
+
+  function renderGameOver() {
+    if (!gameOverModal || !state) return;
+    const over = !!state.gameOver && !state.endingScreenDismissed;
+    const wasOpen = !gameOverModal.classList.contains("hidden");
+    if (over) {
+      let result = "";
+      if (state.gameOver.type === "checkmate") {
+        const winner = state.gameOver.winner === "w" ? "White" : "Black";
+        result = `Checkmate — ${winner} wins`;
+      } else {
+        result = "Stalemate — Draw";
+      }
+      gameOverResult.textContent = result;
+    }
+    gameOverModal.classList.toggle("hidden", !over);
+    if (over && !wasOpen && playAgainBtn) playAgainBtn.focus();
+  }
+
+  function changeSettings() {
+    if (!state) return;
+    state.endingScreenDismissed = true;
+    render();
+    if (modeSelect) modeSelect.focus();
   }
 
   function renderBoard() {
     boardEl.innerHTML = "";
+    const twoPlayer = state.config.mode === "two-player";
     const playerColor = state.config.playerColor;
-    const flipped = playerColor === "b";
+    const flipped = twoPlayer ? state.turn === "b" : playerColor === "b";
 
     // Determine coordinates display
     for (let viewRank = 0; viewRank < 8; viewRank++) {
@@ -820,23 +926,28 @@
     let text = "";
     let dotClass = "";
     const turnName = state.turn === "w" ? "White" : "Black";
+    const twoPlayer = state.config.mode === "two-player";
     if (state.gameOver) {
       if (state.gameOver.type === "checkmate") {
         const winner = state.gameOver.winner === "w" ? "White" : "Black";
-        const youWin = state.gameOver.winner === state.config.playerColor;
-        text = `Checkmate — ${winner} wins${youWin ? "! You got it." : "."}`;
+        if (twoPlayer) {
+          text = `Checkmate — ${winner} wins.`;
+        } else {
+          const youWin = state.gameOver.winner === state.config.playerColor;
+          text = `Checkmate — ${winner} wins${youWin ? "! You got it." : "."}`;
+        }
       } else {
         text = "Stalemate — Draw.";
       }
       dotClass = "over";
-      hintEl.textContent = "Game over. Start a new game to play again.";
+      hintEl.textContent = state.endingScreenDismissed ? "Game over. Change settings or start a new game." : "Game over. Choose Play Again or Change Settings.";
     } else if (state.aiThinking) {
       text = "AI is thinking…";
       dotClass = state.turn === "w" ? "" : "black";
       hintEl.textContent = "Hold on — the AI is choosing a move.";
     } else {
       const inCheck = isInCheck(state.board, state.turn);
-      const isPlayerTurn = state.turn === state.config.playerColor;
+      const isPlayerTurn = twoPlayer || state.turn === state.config.playerColor;
       text = `${turnName} to move${inCheck ? " — check!" : ""}`;
       dotClass = state.turn === "w" ? "" : "black";
       if (inCheck) dotClass = "check";
@@ -896,16 +1007,18 @@
   // ---------- Events ----------
   newGameBtn.addEventListener("click", newGame);
   undoBtn.addEventListener("click", undo);
+  modeSelect.addEventListener("change", () => { newGame(); });
+  playAgainBtn.addEventListener("click", newGame);
+  changeSettingsBtn.addEventListener("click", changeSettings);
+  document.addEventListener("pointerdown", unlockAudio, { once: true });
+  document.addEventListener("keydown", unlockAudio, { once: true });
   sideSelect.addEventListener("change", () => {
     state.config.playerColor = sideSelect.value;
     newGame();
   });
   difficultySelect.addEventListener("change", () => {
     state.config.difficulty = difficultySelect.value;
-    // don't reset game, just apply to next AI move
-    if (state && !state.gameOver && !state.aiThinking && state.turn !== state.config.playerColor) {
-      // AI turn in progress context not possible, but safe
-    }
+    newGame();
   });
 
   promoChoices.addEventListener("click", (e) => {

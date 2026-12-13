@@ -88,7 +88,7 @@ Spec: `specs.md` | Plan: `plan.md`
 ## Phase 6 — 2 Player + Presentation + Ending Screen
 
 ### 6.1 Spec-first updates
-- [ ] **P0.1 Specify** 2 Player, no undo in 2 Player, per-turn flip, synthesized move sound, vintage dark wood, fullscreen board, minor visuals, Game Over ending screen, Play Again + Change Settings; update `specs.md`, `plan.md`, `agents.md`; no contradictions. Verify deferred items unchanged.
+- [ ] **P0.1 Specify** 2 Player, no undo in 2 Player, fixed 2 Player orientation (White at bottom), synthesized move sound, vintage dark wood, fullscreen board, minor visuals, Game Over ending screen, Play Again + Change Settings; update `specs.md`, `plan.md`, `agents.md`; no contradictions. Verify deferred items unchanged.
 
 ### 6.2 Two-player mode
 - [ ] **P1.1 Mode selector** add `mode-select`: Human vs AI (`ai`) / 2 Player (`two-player`); changing mode starts new game. Verify markup label, initial Human vs AI, no console errors.
@@ -97,7 +97,7 @@ Spec: `specs.md` | Plan: `plan.md`
 - [ ] **P1.4 AI disabled** `maybeTriggerAi()` returns in 2 Player; no AI move/timer/`aiThinking`; Human vs AI unchanged. Verify no AI response in 2 Player; AI responds in Human vs AI after player move; AI opens when player Black.
 - [ ] **P1.5 AI-only settings** hide/disable **Play as** + **Difficulty** in 2 Player; keep **Game mode** + **New Game**; **Play as** + **Difficulty** start new game in Human vs AI. Verify reachable controls; no accidental 2P reads.
 - [ ] **P1.6 No undo in 2 Player** hide `undo-btn`; `undo()` returns immediately; no ending-screen undo; no hidden key path; no `undoMove` calls. Verify no undo for either player incl game over; Human vs AI undo regression passes incl captures/castling/en-passant/promotion/AI-opening.
-- [ ] **P1.7 Flip each turn** `flipped = state.turn==='b'` in 2 Player; after every committed ply board rotates 180°; side to move at bottom. Verify coordinates, selected, legal/capture, last-move, check, checkmate, promotion, click mapping, black/white orientation; Human vs AI orientation unchanged.
+- [ ] **P1.7 Fixed orientation** `flipped = false` in 2 Player; board stays fixed with White at the bottom and does not rotate between plies. Verify coordinates, selected, legal/capture, last-move, check, checkmate, promotion, click mapping, black/white orientation; Human vs AI orientation unchanged.
 - [ ] **P1.8 Status** no AI wording in 2 Player; checkmate `Checkmate — White wins` / `Checkmate — Black wins`; stalemate `Stalemate — Draw`; check + turn correct; no `playerColor` checkmate test in 2 Player. Verify both winners + draw + check + game over lock.
 - [ ] **P1.9 Full-rules 2 Player** castling kingside+queenside both colors; castle blocked; en passant available + expires; promotion Q/R/B/N incl capture for both; captures restore not relevant; checkmate; stalemate; history; captured pieces; notation. Verify no rules changes accidentally introduced.
 

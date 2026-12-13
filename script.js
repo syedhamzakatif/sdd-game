@@ -851,7 +851,7 @@
     boardEl.innerHTML = "";
     const twoPlayer = state.config.mode === "two-player";
     const playerColor = state.config.playerColor;
-    const flipped = twoPlayer ? state.turn === "b" : playerColor === "b";
+    const flipped = !twoPlayer && playerColor === "b";
 
     // Determine coordinates display
     for (let viewRank = 0; viewRank < 8; viewRank++) {

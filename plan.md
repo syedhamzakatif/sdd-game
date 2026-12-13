@@ -66,7 +66,7 @@ Move record (for undo): `{ from, to, piece, captured, prevCastling, prevEnPassan
 - `render()` derives full UI from `state` (board pieces, highlights, turn/status, captured, history, controls disabled states, game-over screen).
 - **Board orientation:**
   - Human vs AI: player's color at bottom (flip ranks/files mapping when playing Black).
-  - 2 Player: `flipped = state.turn === 'b'`; rotate rendered view 180° after every committed move so side to move is at bottom.
+  - 2 Player: fixed orientation with White at the bottom (`flipped = false`); no rotation between turns.
   - Actual `f`, `r` passed to `handleSquareClick` remain board coordinates; view mapping only changes rendering.
 - Input handler: click square -> select / move / deselect; validate against `state.legalMoves`.
   - Human vs AI: `if (mode==='ai' && state.turn !== playerColor) return;`
@@ -112,7 +112,7 @@ Move record (for undo): `{ from, to, piece, captured, prevCastling, prevEnPassan
 - No legal moves => mate or stalemate; ending screen.
 - Player as Black: AI moves first; undo behavior per spec.
 - Player as Black + Play Again / Change Settings preserves current side when restarting/opening.
-- **2 Player + game-over + no-undo + per-turn flip + rendering mapping + promotion color + checkmate/stalemate winner text + fullscreen overlays + AI timer cancel + no accidental `undo()` calls.**
+- **2 Player + game-over + no-undo + fixed orientation + rendering mapping + promotion color + checkmate/stalemate winner text + fullscreen overlays + AI timer cancel + no accidental `undo()` calls.**
 - Browser autoplay requires user gesture; no-op safely.
 - CSS `100vh` mobile issues; test landscape; no requirement for separate panel toggle unless testing shows blocked moves; if added, scope update.
 - **Pre-existing dirty working tree:** preserve uncommitted `script.js` changes; inspect `git diff`; no checkout/restore/reset; no unrelated cleanup; no commits.

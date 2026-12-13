@@ -29,7 +29,7 @@ Source of truth for behavior. Implementation must match this spec. Any behavior 
 ### 3.2 Board & Turn Display
 - 8x8 board with correct light/dark squares and file/rank coordinates (a-h, 1-8).
 - **Human vs AI orientation:** player's color at bottom.
-- **2 Player orientation:** flip board 180° after every committed move so the side to move is at the bottom.
+- **2 Player orientation:** fixed view with White at the bottom; the board does not rotate between turns.
 - Status banner shows: current turn ("White to move" / "Black to move"), "AI thinking…" during AI turn in Human vs AI, check warning, and game result.
 - Captured pieces displayed for both sides.
 - Move history list in algebraic-style notation (minimum: piece + destination, e.g. `e4`, `Nf3`, `O-O`, `exd5`, `e8=Q`; include `+`/`#` when applicable).
